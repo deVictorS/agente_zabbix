@@ -1,0 +1,46 @@
+- hosts: agentes
+  become: true
+
+  vars:
+    zabbix_server_ip:
+
+  tasks:
+
+    - name: Install dependencies
+      apt:
+        name:
+          - curl
+          - ca-certificates
+        state: present
+        update_cache: yes
+
+    - name: Check docker
+      command: docker --version
+      register: docker_check
+      failed_when: false
+      changed_when: false
+
+    - name: Install docker
+      shell: curl -fsSL https://get.docker.com | sh
+      when: docker_check.rc != 0
+
+    - name: Enable docker
+      systemd:
+        name: docker
+        enabled: yes
+        state: started
+
+    - name: Create zabbix directory
+      file:
+        path: /opt/zabbix-agent
+        state: directory
+
+    - name: Deploy compose
+      template:
+        src: ../templates/docker-compose.yml.j2
+        dest: /opt/zabbix-agent/docker-compose.yml
+
+    - name: Start zabbix agent
+      shell: docker compose up -d
+      args:
+        chdir: /opt/zabbix-agent
